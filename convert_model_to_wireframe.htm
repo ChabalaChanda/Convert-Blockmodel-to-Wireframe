@@ -1,0 +1,586 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<HTML>
+
+<HEAD>
+   <META Name="DatamineScript" Content="Version3" />
+   <TITLE>Command Automatically recorded html script.</TITLE>
+   <SCRIPT TYPE="text/javascript">
+
+      // ----------------------------------------------------------------------
+      // Standard initialisation for Datamine Studio 3
+      //
+      
+      /*
+      * Author: Chabala Chanda
+      * Contact: chabalachanda@yahoo.com
+      * whatsapp:+260972595282
+      */
+
+      /*
+   * Reads the model file and creates the string and wireframe files.
+   * @param {string} modelName - The name of the model file to read.
+   * @param {Array} columns - An array of column definitions for the string file.
+   * @param {string} outputWFName - The name of the output wireframe file.
+   * @returns {boolean} - Returns true if the operation was successful, false otherwise.
+   
+   usage: ConvertModel.readModelFile("bm_minx", columns, "wf_stringx");
+   update the columns array to match your model file columns.
+   All columns you need transferred from the model file to the wireframe file must be defined in the columns array.
+   The default columns are as follows:
+   columns = [
+      { name: "IJK", type: "numeric", default: 1, isExplicit: false },
+      { name: "TCU", type: "numeric", default: 0, isExplicit: false },
+      { name: "ASCU", type: "numeric", default: 0, isExplicit: false },
+      { name: "DENSITY", type: "numeric", default: 0, isExplicit: false },
+      { name: "MATTYPE", type: "string", default: "UNDEFINED", isExplicit: false }
+   ]
+      * you can increase the chunkSize variable to process more records at a time, 
+      but this might cause Datamine to occasionally pop up a 'script is taking too long' annoying message if the model is too large.
+      */
+
+      var oDmApp = null;
+      var oScript = null;
+      function AutoConnect() {
+         try {
+            oScript = new ActiveXObject("StudioCommon.ScriptHelper");
+            oScript.initialize(window);
+            oDmApp = oScript.getApplication();
+            if (oDmApp == null || oDmApp.ActiveProject == null)    //Attempt to Use the Active Datamine Session
+            {
+               alert("There are no active projects open.\n Please open a project before continuing.");
+               window.close();                                                     // Closes the script window
+               return false;
+            }
+            else {
+               //document.getElementById("logo").src = oDmApp.Options.HtmlFolder + "\\images\\Datamine_rgb_small.png";
+               return true;
+            }
+         }
+         catch (e) {
+            alert("Failed\nReason: " + e.description);
+            if (oDmApp) oDmApp.Quit(); // release the session to close it down
+         }
+         return false;
+      }
+
+
+      chunkSize = 80000;
+      nextChunkIndex = chunkSize;
+      var modelRecords = [];
+
+      var stringFile = "wf_string";
+      var outputWFName = "bm_wf";
+      var oDmFileString = null;
+
+      function btnExecute_onclick() {
+         try {
+
+            document.getElementById("btnExecute").disabled=true;
+            oDmApp.ParseCommand("unload-all-data")
+
+            columns = []
+
+            //model input name
+            modelName = document.getElementById("model").value
+            if (modelName == null || modelName.trim() == "") {
+               alert("Please select a block model file.");
+               return false;
+            }
+            outputWFName = modelName + "_conv_wf";
+
+            selectedValues = SelectionOptions.getSelectedValues("myMultiSelect")
+            for (var h = 0; h < selectedValues.length; h++) {
+               if (selectedValues[h].type == 3) {
+                  columns[h] = { name: selectedValues[h].value, type: "string", default: "None", isExplicit: false }
+
+               }
+               else {
+                  columns[h] = { name: selectedValues[h].value, type: "numeric", default: 1, isExplicit: false }
+
+               }
+
+            }
+            //ConvertModel.readModelFile("bm_minx", columns, "wf_stringx");
+            modelRecords = ConvertModel.readModelFile(modelName, columns, outputWFName);
+            //modelRecords = ConvertModel.readModelFile("bm_minx", columns, outputWFName);
+
+
+         }
+         catch (e) {
+            alert("Failed\nReason: " + e.description);
+         }
+      }
+
+      const ConvertModel = {
+         /*
+            * Reads the model file and creates the string and wireframe files.
+            * @param {string} modelName - The name of the model file to read.
+            * @param {Array} columns - An array of column definitions for the string file.
+            * @param {string} outputWFName - The name of the output wireframe file.
+            * @returns {boolean} - Returns true if the operation was successful, false otherwise.
+            
+            usage: ConvertModel.readModelFile("bm_minx", columns, "wf_stringx");
+            columns = [
+               { name: "IJK", type: "numeric", default: 1, isExplicit: false },
+               { name: "TCU", type: "numeric", default: 0, isExplicit: false },
+               { name: "ASCU", type: "numeric", default: 0, isExplicit: false },
+               { name: "DENSITY", type: "numeric", default: 0, isExplicit: false },
+               { name: "MATTYPE", type: "string", default: "UNDEFINED", isExplicit: false }
+            ]
+            
+            */
+         columNames: null,
+
+         readModelFile: function (modelName, columns, outputWFName) {
+
+            ConvertModel.createDMStringFile(stringFile, columns);
+            ConvertModel.createWireframeFile(outputWFName);
+
+            var oDmFileModel = new ActiveXObject("DmFile.DmTableADO");
+            oDmFileModel.Open(oDmApp.ActiveProject.Folder + "/" + modelName + ".dm", true);
+            oDmFileModel.MoveFirst();
+            //get the number of rows in the model file
+            var rows = oDmFileModel.GetRowCount();
+
+            //read model records in the background using setTimeout to avoid freezing the UI
+
+            document.getElementById("status").innerHTML = "Converting model to Wireframe : initializing...";
+
+            ConvertModel.backgroundProcessor.processModelRecords(oDmFileModel, rows);
+
+            return true;
+         },
+
+         writeToDMFileString: function (modelRecords, oDmFileString) {
+
+            for (var j = 0; j < modelRecords.length; j++) {
+
+               if (j < modelRecords.length) {
+                  if (oDmFileString != null) {
+                     var row = modelRecords[j];
+
+                     var points = row[0];
+
+                     var columns = row.slice(1); // Get the additional columns for this row
+
+                     oDmFileString.AddRow();
+                     oDmFileString.MoveLast();
+
+                     oDmFileString.SetNamedColumn("XP", points.topLeft.x);
+                     oDmFileString.SetNamedColumn("YP", points.topLeft.y);
+                     oDmFileString.SetNamedColumn("ZP", points.topLeft.z);
+                     oDmFileString.SetNamedColumn("PVALUE", j + 1);
+                     oDmFileString.SetNamedColumn("PTN", 1);
+                     oDmFileString.SetNamedColumn("EXTDIST", points.topLeft.exdist);
+
+                     for (var i = 0; i < columns.length; i++) {
+                        oDmFileString.SetNamedColumn(columns[i].name, columns[i].value);
+                     }
+
+
+                     oDmFileString.AddRow();
+                     oDmFileString.MoveLast();
+
+                     oDmFileString.SetNamedColumn("XP", points.topRight.x);
+                     oDmFileString.SetNamedColumn("YP", points.topRight.y);
+                     oDmFileString.SetNamedColumn("ZP", points.topRight.z);
+                     oDmFileString.SetNamedColumn("PVALUE", j + 1);
+                     oDmFileString.SetNamedColumn("PTN", 2);
+                     oDmFileString.SetNamedColumn("EXTDIST", points.topRight.exdist);
+
+                     for (var i = 0; i < columns.length; i++) {
+                        oDmFileString.SetNamedColumn(columns[i].name, columns[i].value);
+                     }
+
+                     oDmFileString.AddRow();
+                     oDmFileString.MoveLast();
+
+                     oDmFileString.SetNamedColumn("XP", points.bottomRight.x);
+                     oDmFileString.SetNamedColumn("YP", points.bottomRight.y);
+                     oDmFileString.SetNamedColumn("ZP", points.bottomRight.z);
+                     oDmFileString.SetNamedColumn("PVALUE", j + 1);
+                     oDmFileString.SetNamedColumn("PTN", 3);
+                     oDmFileString.SetNamedColumn("EXTDIST", points.bottomRight.exdist);
+                     for (var i = 0; i < columns.length; i++) {
+                        oDmFileString.SetNamedColumn(columns[i].name, columns[i].value);
+                     }
+                     oDmFileString.AddRow();
+                     oDmFileString.MoveLast();
+
+                     oDmFileString.SetNamedColumn("XP", points.bottomLeft.x);
+                     oDmFileString.SetNamedColumn("YP", points.bottomLeft.y);
+                     oDmFileString.SetNamedColumn("ZP", points.bottomLeft.z);
+                     oDmFileString.SetNamedColumn("PVALUE", j + 1);
+                     oDmFileString.SetNamedColumn("PTN", 4);
+                     oDmFileString.SetNamedColumn("EXTDIST", points.bottomLeft.exdist);
+                     for (var i = 0; i < columns.length; i++) {
+                        oDmFileString.SetNamedColumn(columns[i].name, columns[i].value);
+                     }
+                  }
+               }
+            }
+
+            return true;
+
+         },
+
+         createStringPoints: function (centerX, centerY, centerZ, width, length, height) {
+            const halfWidth = width / 2;
+            const halfLength = length / 2;
+
+            return {
+               topLeft: { x: centerX - halfWidth, y: centerY - halfLength, z: centerZ, ptn: 1, exdist: height / 2 },
+               topRight: { x: centerX + halfWidth, y: centerY - halfLength, z: centerZ, ptn: 2, exdist: height / 2 },
+               bottomRight: { x: centerX + halfWidth, y: centerY + halfLength, z: centerZ, ptn: 3, exdist: height / 2 },
+               bottomLeft: { x: centerX - halfWidth, y: centerY + halfLength, z: centerZ, ptn: 4, exdist: height / 2 }
+            };
+         },
+
+         createDMStringFile: function (outputFileName, additionalColumns) {
+
+            var schema = new ActiveXObject("DmFile.DmSchema");
+            schema.CreateStringsFile();
+            schema.AddNumericColumn("EXTDIST", 8, false);
+
+            for (var i = 0; i < additionalColumns.length; i++) {
+               if (additionalColumns[i].type === "numeric") {
+                  schema.AddNumericColumn(additionalColumns[i].name, additionalColumns[i].default, additionalColumns[i].isExplicit);
+               } else if (additionalColumns[i].type === "string") {
+                  schema.AddStringColumn(additionalColumns[i].name, 12, additionalColumns[i].default, additionalColumns[i].isExplicit);
+               }
+            }
+            //schema.AddStringColumn("Weather", 12, "Weather", false);
+            //schema.AddNumericColumn("IJK",1,false);
+
+            var table = new ActiveXObject("DmFile.DmTableADO");
+            table.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + ".dm", schema);
+            table.close();
+
+            //add the required fields
+
+
+            return true;
+         },
+
+         createWireframeFile: function (outputFileName) {
+
+            var schema = new ActiveXObject("DmFile.DmSchema");
+            schema.CreateWfTriangleFile();
+            var table = new ActiveXObject("DmFile.DmTableADO");
+            table.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + "tr.dm", schema);
+            table.close();
+
+            var schema_pt = new ActiveXObject("DmFile.DmSchema");
+            schema_pt.CreateWfPointFile();
+            var table_pt = new ActiveXObject("DmFile.DmTableADO");
+            table_pt.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + "pt.dm", schema_pt);
+            table_pt.close();
+
+            return true;
+         },
+
+         loadDMFile: function (outputFileName) {
+            oDmApp.ActiveProject.Data.LoadFile(oDmApp.ActiveProject.Folder + "/" + outputFileName + ".dm");
+
+            return oDmApp.ActiveProject.Data.LastObjectAdded;
+         },
+
+         createBlocks: function () {
+
+            stringsObj = ConvertModel.loadDMFile(stringFile);
+            stringsObj.SetSelected(true);
+            stringsObj.CloseStrings();
+
+            wfObj = ConvertModel.loadDMFile(outputWFName + "tr");
+
+            params = "ForwardDistanceColumn=EXTDIST;" +
+               "BackwardDistanceColumn=EXTDIST;" +
+               "CapTop=yes;" +
+               "CapBottom=yes;" +
+               "CapSeperately=yes;" +
+               "VerifyWireframe=yes;" +
+               "UseTraceData=yes;" +
+               "SelectedStringsOnly=yes;";
+
+            stringsObj.ExtrudeStrings(wfObj, params);
+
+            params = "removeHyphens=yes;";
+
+            wfObj.SaveAsDatamineFile(oDmApp.ActiveProject.Folder + "/" + outputWFName + "tr.dm", true, true, params);
+            stringsObj.Unload();
+
+            alert("Conversion completed successfully.");
+            document.getElementById("btnExecute").disabled=false;
+            return true;
+         },
+         readColumnNames: function (oDmFileModel) {
+            var oDmFile = new ActiveXObject("DmFile.DmTable");
+            oDmFile.Open(oDmApp.ActiveProject.Folder + "/" + oDmFileModel + ".dm", true);
+            var columnsRecs = oDmFile.Schema.FieldCount;
+
+            //read headers
+            headers = [];
+            for (let y = 1; y < columnsRecs; y++) {
+               col = oDmFile.Schema.GetFieldName(y);
+               type = oDmFile.Schema.GetFieldType(y);
+               //alert(type)
+               headers.push({ 'header': col, 'type': type });
+            }
+
+            return headers;
+         },
+         backgroundProcessor: {
+
+            processModelRecords: function (oDmFileModel, maxRows, index) {
+               index = index || 0;
+
+               if (index == 0) {
+                  oDmFileString = new ActiveXObject("DmFile.DmTableADO");
+                  oDmFileString.Open(oDmApp.ActiveProject.Folder + "/" + stringFile + ".dm", false);
+               }
+
+               var records = [];
+               var recordCount = 0;
+               for (var iRow = index; iRow <= nextChunkIndex; iRow++) {
+
+                  var points = [];
+
+                  if (iRow >= maxRows) {
+
+                     oDmFileModel.Close();
+
+                     if (records.length > 0) {
+                        ConvertModel.writeToDMFileString(records, oDmFileString);
+                        records = []; // Clear the records array after writing to the file
+                     }
+                     oDmFileString.Close();
+
+                     ConvertModel.createBlocks();
+
+                     break; // Exit the loop after processing a chunk
+
+                  }
+                  else {
+                     //get the dimensions of the block
+                     if (oDmFileModel != null) {
+
+                        if (!oDmFileModel.EOF) {
+
+                           var width = oDmFileModel.GetNamedColumn("XINC");
+                           var length = oDmFileModel.GetNamedColumn("YINC");
+                           var height = oDmFileModel.GetNamedColumn("ZINC");
+
+                           //get the centroid coordinates
+                           var centroidX = oDmFileModel.GetNamedColumn("XC");
+                           var centroidY = oDmFileModel.GetNamedColumn("YC");
+                           var centroidZ = oDmFileModel.GetNamedColumn("ZC");
+                           //alert("Row: " + iRow + " Centroid: (" + centroidX + ", " + centroidY + ", " + centroidZ + ") Dimensions: (" + width + ", " + length + ", " + height + ")");
+                           points[0] = ConvertModel.createStringPoints(centroidX, centroidY, centroidZ, width, length, height);
+
+                           for (var i = 0; i < columns.length; i++) {
+                              points[i + 1] = {
+                                 name: columns[i].name,
+                                 value: oDmFileModel.GetNamedColumn(columns[i].name)
+                              };
+                           }
+                           //modelRecords[iRow] = points;
+                           records[recordCount] = points;
+                           recordCount++;
+
+                           oDmFileModel.MoveNext();
+                        }
+                     }
+                  }
+               }
+
+               //possible enhancement: write the records to the string file in chunks to avoid memory issues for very large models
+               if (oDmFileString != null) {
+                  if (records.length > 0) {
+                     ConvertModel.writeToDMFileString(records, oDmFileString);
+                     records = []; // Clear the records array after writing to the file
+                  }
+               }
+
+               document.getElementById("status").innerHTML = "Converting model to Wireframe : " + Math.round(index / maxRows * 100) + "%";
+
+               index = index + chunkSize;
+
+               nextChunkIndex = index + chunkSize;
+               //console.log("processing item:", currentItem);
+
+               if (index < maxRows) {
+                  setTimeout(function () {
+                     ConvertModel.backgroundProcessor.processModelRecords(oDmFileModel, maxRows, index);
+                  }, 3000);
+               }
+
+            },
+
+         },
+
+         fileBrowser: {
+            browseModel: function (textSlotId) {
+               oDmBrowser = oDmApp.ActiveProject.Browser;
+               oDmBrowser.TypeFilter = oScript.DmFileType.dmBlockModel;
+               oDmBrowser.Show(true);
+               modelName = oDmBrowser.FileName;
+               document.getElementById(textSlotId).value = modelName;
+               //textSlot.value = oDmBrowser.FilePath;
+               ConvertModel.columnNames = ConvertModel.readColumnNames(modelName);
+               var optionsData = [];
+               var preSelectedValues = ["IJK"];
+               for (var i = 0; i < ConvertModel.columnNames.length; i++) {
+                  optionsData[i] = { value: ConvertModel.columnNames[i].header + "," + ConvertModel.columnNames[i].type, text: ConvertModel.columnNames[i].header }
+               }
+               SelectionOptions.populateMultiSelect("myMultiSelect", optionsData, preSelectedValues);
+               return document.getElementById(textSlotId).value;
+            }
+         },
+      }
+
+
+      const SelectionOptions = {
+         /*
+ 
+         1. Data to populate (Array of objects)
+         var optionsData = [
+             { value: "opt1", text: "Option 1" },
+             { value: "opt2", text: "Option 2" },
+             { value: "opt3", text: "Option 3" },
+             { value: "opt4", text: "Option 4" },
+             { value: "opt5", text: "Option 5" }
+         ];
+ 
+         // 2. Values that should be pre-selected
+
+          populateMultiSelect("myMultiSelect", optionsData, preSelectedValues);
+
+          var preSelectedValues = ["IJK"];
+             selectedValues = SelectionOptions.getSelectedValues("myMultiSelect")
+            for (var h = 0; h < selectedValues.length; h++) {
+               if (selectedValues[h].type == 3) {
+                  columns[h] = { name: selectedValues[i].value, type: selectedValues[h].type, default: "None", isExplicit: false }
+               }
+               else {
+                  columns[h] = { name: selectedValues[i].value, type: selectedValues[h].type, default: 1, isExplicit: false }
+               }
+
+            }
+        
+         */
+         //<label for="myMultiSelect">Choose options:</label><br>
+         //<select id="myMultiSelect" multiple="multiple" size="5" style="width: 200px;">
+         //</select >
+
+
+         // Helper function to check if a value exists in an array (replaces Array.includes for IE8 and older)
+         isValueInArray: function (val, arr) {
+            for (var i = 0; i < arr.length; i++) {
+               if (arr[i] === val) {
+                  return true;
+               }
+            }
+            return false;
+         },
+
+         // Main function to populate the select box
+         populateMultiSelect: function (selectId, data, selectedValues) {
+            var selectElement = document.getElementById(selectId);
+            // Clear existing options safely
+            selectElement.options.length = 0;
+
+            for (var i = 0; i < data.length; i++) {
+               var item = data[i];
+               // Create a new option element (Standard DOM method supported back to IE6)
+               var option = document.createElement("option");
+               option.value = item.value;
+               option.text = item.text;
+
+               // Check if this option should be selected
+               if (selectedValues && SelectionOptions.isValueInArray(item.value, selectedValues)) {
+                  option.selected = true;
+                  // Setting defaultSelected ensures reset buttons don't wipe the selection in older IE
+                  option.defaultSelected = true;
+               }
+
+               // Append the option to the select element
+               // Using selectElement.options.add() or appendChild() works in all legacy browsers
+               try {
+                  selectElement.add(option, null); // Standards compliant (Firefox, Chrome, IE8+)
+               } catch (ex) {
+                  selectElement.add(option); // IE7 and older fallback
+               }
+            }
+         },
+         getSelectedValues: function (selectId) {
+            var selectElement = document.getElementById(selectId);
+            var selectedValues = [];
+            var options = selectElement.options;
+
+            for (var i = 0; i < options.length; i++) {
+               if (options[i].selected) {
+                  values = options[i].value.split(",")
+                  selectedValues.push({ "value": values[0], "type": values[1] });
+               }
+            }
+            return selectedValues;
+         }
+      }
+
+
+   </SCRIPT>
+</HEAD>
+
+<BODY onload="AutoConnect();" onunload="oDmApp = null;oScript = null;">
+   <div>
+      <table border="0" cellpadding="5" cellspacing="0">
+         <tr>
+            <td>
+            </td>
+            <td align="center" colspan="3">
+               <label> <b> Block model to Wireframe </b> </label>
+            </td>
+         </tr>
+         <tr>
+            <td align="center" colspan="3"></td>
+         </tr>
+         <tr>
+            <td align="left" colspan="1">
+               <label>Model:</label>
+            </td>
+            <td align="left" colspan="1">
+               <input type="text" value="" id="model" name="model" style="width: 120px" />
+            </td>
+            <td align="left" colspan="1">
+               <input type="button" value="..." name="btnExecute"
+                  onclick="return ConvertModel.fileBrowser.browseModel('model')" style="width: 75px" />
+            </td>
+         </tr>
+
+         <tr>
+            <td align="left" colspan="1">
+               <label for="myMultiSelect">Columns:</label><br>
+
+            </td>
+            <td align="left" colspan="2">
+               <select id="myMultiSelect" multiple="multiple" size="5" style="width: 200px;">
+               </select>
+            </td>
+         </tr>
+
+         <tr>
+            <td align="center" colspan="3">
+               <input type="button" value="Convert" name="btnExecute" id="btnExecute" onclick="return btnExecute_onclick()"
+                  style="width: 75px" />
+            </td>
+         </tr>
+         <tr>
+            <td align="left" colspan="3"></td>
+            <label id="status" align="center" colspan="2"></label>
+            </td>
+         </tr>
+      </table>
+   </div>
+</BODY>
+
+</HTML>
