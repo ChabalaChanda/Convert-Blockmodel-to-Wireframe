@@ -25,7 +25,7 @@ Datamine Studio with compatible scripting support.
 
 A valid Datamine block model.
 
-Required block geometry fields: XC, YC, ZC, XINC, YINC, ZINC, NX, NY, NZ.
+Required block geometry fields: XC, YC, ZC, XINC, YINC, ZINC.
 
 Purpose
 
