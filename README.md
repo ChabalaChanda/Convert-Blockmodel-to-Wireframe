@@ -30,6 +30,7 @@ Required block geometry fields: XC, YC, ZC, XINC, YINC, ZINC.
 Purpose
 
 Simplifies the conversion of block model records into 3D wireframe geometry within Datamine, with the option to select additional model attributes.
+Look for the Field "UNRECID" which represents Unique Record ID for each block converted if you do not have uniquely defined IDs for your blocks.
 
 Author: Chanda Chabala
 Technology: JavaScript | HTML | Datamine COM/ActiveX
