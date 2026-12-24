@@ -72,6 +72,8 @@
       var outputWFName = "bm_wf";
       var oDmFileString = null;
 
+      projectFileExtension="dm"
+
       function btnExecute_onclick() {
          try {
 
@@ -137,7 +139,7 @@
             ConvertModel.createWireframeFile(outputWFName);
 
             var oDmFileModel = new ActiveXObject("DmFile.DmTableADO");
-            oDmFileModel.Open(oDmApp.ActiveProject.Folder + "/" + modelName + ".dm", true);
+            oDmFileModel.Open(oDmApp.ActiveProject.Folder + "/" + modelName + "."+projectFileExtension, true);
             oDmFileModel.MoveFirst();
             //get the number of rows in the model file
             var rows = oDmFileModel.GetRowCount();
@@ -253,7 +255,7 @@
             //schema.AddNumericColumn("IJK",1,false);
 
             var table = new ActiveXObject("DmFile.DmTableADO");
-            table.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + ".dm", schema);
+            table.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + "."+projectFileExtension, schema);
             table.close();
 
             //add the required fields
@@ -267,20 +269,20 @@
             var schema = new ActiveXObject("DmFile.DmSchema");
             schema.CreateWfTriangleFile();
             var table = new ActiveXObject("DmFile.DmTableADO");
-            table.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + "tr.dm", schema);
+            table.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + "tr."+projectFileExtension, schema);
             table.close();
 
             var schema_pt = new ActiveXObject("DmFile.DmSchema");
             schema_pt.CreateWfPointFile();
             var table_pt = new ActiveXObject("DmFile.DmTableADO");
-            table_pt.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + "pt.dm", schema_pt);
+            table_pt.Create(oDmApp.ActiveProject.Folder + "/" + outputFileName + "pt."+projectFileExtension, schema_pt);
             table_pt.close();
 
             return true;
          },
 
          loadDMFile: function (outputFileName) {
-            oDmApp.ActiveProject.Data.LoadFile(oDmApp.ActiveProject.Folder + "/" + outputFileName + ".dm");
+            oDmApp.ActiveProject.Data.LoadFile(oDmApp.ActiveProject.Folder + "/" + outputFileName + "."+projectFileExtension);
 
             return oDmApp.ActiveProject.Data.LastObjectAdded;
          },
@@ -306,7 +308,7 @@
 
             params = "removeHyphens=yes;";
 
-            wfObj.SaveAsDatamineFile(oDmApp.ActiveProject.Folder + "/" + outputWFName + "tr.dm", true, true, params);
+            wfObj.SaveAsDatamineFile(oDmApp.ActiveProject.Folder + "/" + outputWFName + "tr."+projectFileExtension, true, true, params);
             stringsObj.Unload();
 
             alert("Conversion completed successfully.");
@@ -315,7 +317,7 @@
          },
          readColumnNames: function (oDmFileModel) {
             var oDmFile = new ActiveXObject("DmFile.DmTable");
-            oDmFile.Open(oDmApp.ActiveProject.Folder + "/" + oDmFileModel + ".dm", true);
+            oDmFile.Open(oDmApp.ActiveProject.Folder + "/" + oDmFileModel + "."+projectFileExtension, true);
             var columnsRecs = oDmFile.Schema.FieldCount;
 
             //read headers
@@ -336,7 +338,7 @@
 
                if (index == 0) {
                   oDmFileString = new ActiveXObject("DmFile.DmTableADO");
-                  oDmFileString.Open(oDmApp.ActiveProject.Folder + "/" + stringFile + ".dm", false);
+                  oDmFileString.Open(oDmApp.ActiveProject.Folder + "/" + stringFile + "."+projectFileExtension, false);
                }
 
                var records = [];
@@ -425,7 +427,8 @@
                oDmBrowser.Show(true);
                modelName = oDmBrowser.FileName;
                document.getElementById(textSlotId).value = modelName;
-               //textSlot.value = oDmBrowser.FilePath;
+               fullPath = oDmBrowser.FilePath.split(".");
+               projectFileExtension = fullPath[fullPath.length]
                ConvertModel.columnNames = ConvertModel.readColumnNames(modelName);
                var optionsData = [];
                var preSelectedValues = ["IJK"];
