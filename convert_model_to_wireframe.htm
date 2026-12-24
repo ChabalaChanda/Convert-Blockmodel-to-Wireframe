@@ -317,6 +317,7 @@
          },
          readColumnNames: function (oDmFileModel) {
             var oDmFile = new ActiveXObject("DmFile.DmTable");
+            //alert(projectFileExtension)
             oDmFile.Open(oDmApp.ActiveProject.Folder + "/" + oDmFileModel + "."+projectFileExtension, true);
             var columnsRecs = oDmFile.Schema.FieldCount;
 
@@ -428,7 +429,7 @@
                modelName = oDmBrowser.FileName;
                document.getElementById(textSlotId).value = modelName;
                fullPath = oDmBrowser.FilePath.split(".");
-               projectFileExtension = fullPath[fullPath.length]
+               projectFileExtension = fullPath[fullPath.length-1]
                ConvertModel.columnNames = ConvertModel.readColumnNames(modelName);
                var optionsData = [];
                var preSelectedValues = ["IJK"];
