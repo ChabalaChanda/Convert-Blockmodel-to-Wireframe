@@ -132,8 +132,11 @@
             
             */
          columNames: null,
+         record_id:null,
 
          readModelFile: function (modelName, columns, outputWFName) {
+
+            record_id=1;
 
             ConvertModel.createDMStringFile(stringFile, columns);
             ConvertModel.createWireframeFile(outputWFName);
@@ -174,6 +177,7 @@
                      oDmFileString.SetNamedColumn("PVALUE", j + 1);
                      oDmFileString.SetNamedColumn("PTN", 1);
                      oDmFileString.SetNamedColumn("EXTDIST", points.topLeft.exdist);
+                     oDmFileString.SetNamedColumn("UNRECID",record_id);
 
                      for (var i = 0; i < columns.length; i++) {
                         oDmFileString.SetNamedColumn(columns[i].name, columns[i].value);
@@ -189,6 +193,7 @@
                      oDmFileString.SetNamedColumn("PVALUE", j + 1);
                      oDmFileString.SetNamedColumn("PTN", 2);
                      oDmFileString.SetNamedColumn("EXTDIST", points.topRight.exdist);
+                     oDmFileString.SetNamedColumn("UNRECID",record_id);
 
                      for (var i = 0; i < columns.length; i++) {
                         oDmFileString.SetNamedColumn(columns[i].name, columns[i].value);
@@ -203,6 +208,7 @@
                      oDmFileString.SetNamedColumn("PVALUE", j + 1);
                      oDmFileString.SetNamedColumn("PTN", 3);
                      oDmFileString.SetNamedColumn("EXTDIST", points.bottomRight.exdist);
+                     oDmFileString.SetNamedColumn("UNRECID",record_id);
                      for (var i = 0; i < columns.length; i++) {
                         oDmFileString.SetNamedColumn(columns[i].name, columns[i].value);
                      }
@@ -215,9 +221,12 @@
                      oDmFileString.SetNamedColumn("PVALUE", j + 1);
                      oDmFileString.SetNamedColumn("PTN", 4);
                      oDmFileString.SetNamedColumn("EXTDIST", points.bottomLeft.exdist);
+                     oDmFileString.SetNamedColumn("UNRECID",record_id);
                      for (var i = 0; i < columns.length; i++) {
                         oDmFileString.SetNamedColumn(columns[i].name, columns[i].value);
                      }
+
+                     record_id++;
                   }
                }
             }
@@ -243,6 +252,7 @@
             var schema = new ActiveXObject("DmFile.DmSchema");
             schema.CreateStringsFile();
             schema.AddNumericColumn("EXTDIST", 8, false);
+            schema.AddNumericColumn("UNRECID", 8, false);
 
             for (var i = 0; i < additionalColumns.length; i++) {
                if (additionalColumns[i].type === "numeric") {
